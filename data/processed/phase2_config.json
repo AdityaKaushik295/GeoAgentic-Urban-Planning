@@ -1,0 +1,56 @@
+{
+  "metric_crs": "EPSG:32643",
+  "road_buffer_m": 500,
+  "facility_radius_m": 1000,
+  "density_radius_m": 500,
+  "sensor_radius_m": 500,
+  "weights": {
+    "severity": 0.35,
+    "domain_stress": 0.25,
+    "facility_impact": 0.2,
+    "complaint_density": 0.2
+  },
+  "facility_decay_m": 500,
+  "pressure_range": [
+    10.0,
+    80.0
+  ],
+  "priority_bins": [
+    -1,
+    45,
+    65,
+    100
+  ],
+  "priority_labels": [
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "domain": {
+    "ROAD_DAMAGE": "ROAD",
+    "NEW_ROAD": "ROAD",
+    "WATER_SHORTAGE": "WATER",
+    "PIPELINE_LEAK": "WATER",
+    "NEW_WATER_TANK": "WATER"
+  },
+  "request_class": {
+    "ROAD_DAMAGE": "INCIDENT",
+    "WATER_SHORTAGE": "INCIDENT",
+    "PIPELINE_LEAK": "INCIDENT",
+    "NEW_ROAD": "PLANNING",
+    "NEW_WATER_TANK": "PLANNING"
+  },
+  "max_nearby_request_count": 19,
+  "tank_stress": {
+    "utilization_weight": 0.6,
+    "level_weight": 0.4,
+    "non_operational_penalty": 15
+  },
+  "provenance": {
+    "roads": "OpenStreetMap",
+    "facilities": "OpenStreetMap",
+    "water_tanks": "synthetic",
+    "urban_requests": "synthetic",
+    "sensor_events": "synthetic"
+  }
+}

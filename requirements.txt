@@ -1,0 +1,6 @@
+kafka-python>=3.0
+pandas
+numpy
+scipy
+shapely
+geopandas

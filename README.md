@@ -39,6 +39,119 @@ explainable planning recommendations.
 
 ---
 
+## Quick start: all commands to run the project
+
+Run every command from the project root (`GeoAgentic-Urban-Planning/`). Commands are for bash; on Windows PowerShell
+use `python` and activate the venv with `.venv\Scripts\Activate.ps1`. Details for each step are in sections 4 and 6b.
+
+### 0. Get the code and install
+
+```bash
+git clone https://github.com/AdityaKaushik295/GeoAgentic-Urban-Planning.git
+cd GeoAgentic-Urban-Planning
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Data: unzip `bengaluru_urban_data.zip` into `data/raw/` (needs `roads.geojson`, `facilities.geojson`) and
+`bengaluru_phase2_outputs.zip` into `data/processed/`.
+
+### 1. Configure (`.env` in the project root, never committed)
+
+```bash
+cat > .env <<'ENV'
+GEMINI_API_KEY=your-key
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_RPM=8
+ENV
+python -m backend.agents.gemini_check        # one tiny live call: verifies key, model and quota
+```
+
+Optional variables: `AGENT_MODE=rules` (never call Gemini), `URBAN_DB=<path>`, `KAFKA_BOOTSTRAP=localhost:9092`.
+
+### 2a. Run everything with the scripts (recommended)
+
+```bash
+scripts/start_stack.sh                       # Kafka (Docker, or local Kafka if no Docker) + topics + consumer + agent worker + API
+scripts/start_stack.sh --rules               # same, but agents use rules only (no Gemini calls)
+python -m backend.streaming.producer --rate 10 --limit 600    # start streaming events
+# open the dashboard: http://127.0.0.1:8000     logs: logs/*.log
+```
+
+### 2b. Or run each piece by hand
+
+```bash
+docker compose up -d && docker compose ps    # wait for "healthy"
+# first time only:
+docker exec urban-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic urban.events --partitions 1 --replication-factor 1
+docker exec urban-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic urban.events.dlq --partitions 1 --replication-factor 1
+
+python -m backend.streaming.consumer                          # terminal 1
+python -m backend.services.agent_worker --max-jobs 3          # terminal 2 (add --rules to skip Gemini)
+python -m backend.api.app                                     # terminal 3 -> http://127.0.0.1:8000
+python -m backend.streaming.producer --rate 10 --limit 600    # terminal 4
+```
+
+Without Docker (needs Java 11+ and Kafka 3.9.1 in `~/opt/kafka_2.13-3.9.1` or `$KAFKA_HOME`):
+
+```bash
+scripts/kafka_local.sh start                 # also creates the topics
+scripts/kafka_local.sh stop
+```
+
+Producer options: `--dry-run` (print events, no Kafka), `--bad-every N` (inject malformed messages for the DLQ).
+
+### 3. Offline preview (no Kafka, no Gemini)
+
+```bash
+URBAN_DB=/tmp/demo.db python -m scripts.seed_demo_db --events 300
+URBAN_DB=/tmp/demo.db python -m backend.api.app               # http://127.0.0.1:8000
+```
+
+### 4. Tests
+
+```bash
+python -m tests.test_producer_events
+python -m tests.test_consumer_pipeline
+python -m tests.test_enrichment
+python -m tests.test_agents
+python -m tests.test_api
+python -m tests.test_end_to_end
+python -m tests.test_kafka_connection        # needs Kafka running
+```
+
+### 5. Evaluations (results written to `docs/`)
+
+```bash
+python -m scripts.evaluate_priority                           # priority-score sensitivity, no Kafka/Gemini
+python -m scripts.evaluate_stream --rates 5 20 50 --limit 300 # throughput/latency; needs the stack running, WIPES the DB
+python -m scripts.compare_agents --events 5 --fake            # Gemini vs rules, dry run with fake Gemini
+python -m scripts.compare_agents --events 5                   # same with the real Gemini API
+```
+
+### 6. Inspect and control a running stack
+
+```bash
+python -m backend.database.db                       # counts, latency, recent messages
+python -m backend.database.db --trace REQ_00379     # every pipeline stage of one event
+python -m backend.database.agent_store              # job queue and latest orchestrations
+python -m backend.database.agent_store REQ_00379    # full agent timeline of one event
+python -m backend.streaming.kafka_metrics           # messages, consumed, lag
+python -m backend.streaming.control status          # component states
+python -m backend.streaming.control pause           # consumer stops reading
+python -m backend.streaming.control resume
+```
+
+### 7. Reset and stop
+
+```bash
+scripts/reset_stack.sh                       # asks first; recreates topics and wipes the database
+scripts/stop_stack.sh                        # stops consumer, agent worker and API
+docker compose down                          # stops Kafka (add -v to also delete its stored events)
+```
+
+---
+
 ## 2. Architecture
 
 ```

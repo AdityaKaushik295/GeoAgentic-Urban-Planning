@@ -41,6 +41,10 @@ def run_worker(service, conn, max_jobs=None, idle_timeout=None, poll_s=1.0, log=
     final = "stopped"
     try:
         while True:
+            if db.get_flag(conn, "agent_worker_paused") == "1":      # set from the dashboard
+                beat("paused")
+                sleep(poll_s)
+                continue
             job = agent_store.claim_next_job(conn)
             if job is None:
                 beat("idle")

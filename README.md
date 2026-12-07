@@ -12,7 +12,7 @@ explainable planning recommendations.
 
 ## 1. Where the project stands
 
-**Rough overall progress: about 65 %** (my estimate, weighted by effort).
+**Rough overall progress: about 85 %** (my estimate, weighted by effort). The API, frontend, scripts and offline tests are written; what is left is running everything once against real Kafka and Gemini (section 6).
 
 | Area | Status |
 |---|---|
@@ -21,9 +21,9 @@ explainable planning recommendations.
 | Monitoring instrumentation (heartbeats, traces, lag, pause/resume) | Done, tested on your machine |
 | Geospatial enrichment and priority scoring in the stream | Built, passes offline tests (confirm on your machine, section 6) |
 | Four-agent layer (Road, Water, Traffic, Planning Coordinator) with Gemini | Built, passes offline tests with a scripted fake Gemini. **Not yet run against the real Gemini API** |
-| Backend API (REST + live updates + controls) | **Not started** |
-| Frontend with three views | **Not started** |
-| End-to-end test, demo script, evaluation | **Not started** |
+| Backend API (REST + live updates + controls) | Built, passes `tests.test_api` (offline). Not yet run against a live broker |
+| Frontend with three views | Built (static HTML/JS, Leaflet, Chart.js). Rendered and checked in headless Chrome against a live stack (`?nolive&view=…&event=…` for screenshots) |
+| End-to-end test, demo script, evaluation | Offline end-to-end test, start/stop/reset scripts, demo script, priority sensitivity done. Live end-to-end, stream benchmark and Gemini-vs-rules comparison still need your machine |
 
 ### Checked against the original project requirements
 
@@ -35,7 +35,7 @@ explainable planning recommendations.
 | Stream processing and analytics | Partly: validation, live enrichment, latency and throughput data exist; analytics views and API still to build |
 | Geospatial analysis on real coordinates | Yes: EPSG:32643 distances, road buffers, nearest facilities and tanks, sensor and request density |
 | Agentic AI using tools | Built: agents call tools on real data and reason over the results; needs the live Gemini confirmation |
-| Dashboard | Not started |
+| Dashboard | Built and checked in a browser |
 
 ---
 
@@ -71,8 +71,7 @@ explainable planning recommendations.
                                                     +----------------------------+
 ```
 
-Planned but **not built yet**: a FastAPI backend that reads SQLite and Kafka offsets, and a browser frontend
-that talks only to the backend (never directly to Kafka).
+A FastAPI backend (`backend/api/app.py`) reads SQLite and Kafka offsets, and a static frontend (`frontend/`) talks only to that backend, never to Kafka.
 
 ### Design decisions worth remembering
 
@@ -224,7 +223,7 @@ orchestration.
 Python 3.13, Docker Desktop (Compose v2), the Phase 1 and Phase 2 data, and (for the agents) a Gemini API key.
 
 ```powershell
-python -m pip install -r requirements.txt     # kafka-python, pandas, numpy, scipy, shapely, geopandas
+python -m pip install -r requirements.txt     # kafka-python, pandas, numpy, scipy, shapely, geopandas, fastapi, uvicorn, httpx
 ```
 
 Data placement: unzip `bengaluru_urban_data.zip` into `data/raw/` (needs `roads.geojson` and `facilities.geojson`)
@@ -296,14 +295,17 @@ GeoAgentic-Urban-Planning/
     database/    db.py, agent_schema.py, agent_store.py
     streaming/   producer.py, consumer.py, validation.py, kafka_metrics.py, control.py
     tools/       spatial_tools.py, infrastructure_tools.py
-    services/    enrichment.py, planning_service.py, agent_worker.py
+    services/    enrichment.py, planning_service.py, agent_worker.py, analytics.py
+    api/         app.py (FastAPI)
     agents/      llm.py, base.py, router.py, road_agent.py, water_agent.py,
                  traffic_agent.py, coordinator.py, gemini_check.py
   data/raw/        roads.geojson, facilities.geojson, water_tanks.csv, urban_requests.csv, sensor_events.csv
   data/processed/  Phase 2 outputs
   notebooks/       01 data collection + EDA, 02 feature engineering
-  tests/           five test modules
-  frontend/        (empty, to be built)
+  tests/           seven test modules (adds test_api, test_end_to_end)
+  frontend/        index.html, app.js, style.css (three views, served by the API)
+  scripts/         start/stop/reset stack, kafka_local, seed_demo_db, evaluate_priority, evaluate_stream, compare_agents
+  docs/            DEMO.md, evaluation_priority.md
   docker-compose.yml, requirements.txt, .env, .gitignore
 ```
 
@@ -325,9 +327,31 @@ Report anything that differs and fix it before building on top of it.
 
 ---
 
-## 7. What remains to finish the project
+## 6b. Added since the previous version
 
-### Step 7: Backend API (FastAPI + Uvicorn) — not started
+- `backend/api/app.py` + `backend/services/analytics.py`: every endpoint listed in Step 7 below, plus
+  `/api/stream/lag-history` (lag sampled every 2 s while the API runs), `/api/ops/high-priority`, `/api/ops/requests/{id}`,
+  and `POST /api/agents/worker/pause|resume` (the worker honours the `agent_worker_paused` flag). Run: `python -m backend.api.app`, open http://127.0.0.1:8000.
+- Metrics that cannot be measured are `null`; if the broker is unreachable, `kafka` is `{"available": false, "reason": ...}` and lag/DLQ size are `null`. Kafka reads are cached for 1 s (5 s while down).
+- `frontend/`: Urban Operations, Stream Processing, Agent Collaboration, updated by Server-Sent Events plus a 5 s poll. Needs internet for Leaflet, Chart.js and map tiles (CDN).
+- `scripts/`: `start_stack.sh [--rules]`, `stop_stack.sh`, `reset_stack.sh`, `seed_demo_db.py` (offline preview using Phase 2 scores), `evaluate_priority.py`, `evaluate_stream.py`.
+- `tests/test_api.py` and `tests/test_end_to_end.py` (offline; `--live` runs against the real stack and wipes the database).
+- `docs/DEMO.md`, `docs/evaluation_priority.md`.
+- `data/raw/roads.geojson` is gitignored. If you lack it, it can be recovered exactly from the folium map embedded in notebook 01 (cell 22); this was done here and `test_enrichment` confirmed parity with Phase 2 on all 27 columns.
+- `scripts/kafka_local.sh start|stop|topics`: single-node Kafka 3.9.1 (KRaft) without Docker (Java 11+). `start_stack.sh` uses it automatically when Docker is absent.
+
+**Verified on a live stack (local Kafka 3.9.1, agents in `--rules` mode, no Gemini key):** all seven test modules pass, including
+`test_kafka_connection` and `test_end_to_end --live` (208 produced = 208 consumed, 8 malformed rejected, lag grew while paused and drained to 0).
+Throughput/latency (`docs/evaluation_stream.md`): at 5, 20, 50 ev/s target, achieved 4.9, 18.7, 43.0 ev/s, p50 ~9.7 ms, p95 11-12 ms, max ~111 ms.
+**Still unverified:** the real Gemini API. With a key: `python3 -m backend.agents.gemini_check`, then `python3 -m scripts.compare_agents --events 5` (Gemini vs rules on the same events, each on its own database copy; `--fake` for a dry run).
+
+**Priority sensitivity result** (`docs/evaluation_priority.md`, offline, 1,000 synthetic requests): the baseline reproduces the 198 High
+requests. Shifting one weight by 0.10 changes 7 to 14 % of categories and keeps 68 to 84 % overlap of the High set; equal weights keep only 61 %;
+moving the High threshold by 5 points changes the High count from 198 to 345 (at 60) or 76 (at 70). So the High set is more sensitive to the threshold than to any single weight. Report this.
+
+## 7. What remains to finish the project (status: steps 7 to 9 are written; verification below)
+
+### Step 7: Backend API (FastAPI + Uvicorn) — built, offline-tested
 
 New dependencies: `fastapi`, `uvicorn`. The API reads SQLite and Kafka offsets; the browser never talks to Kafka.
 
@@ -352,7 +376,7 @@ for pausing the agent worker if wanted.
 Acceptance: every number comes from the database or the broker, no random or hard-coded values, and a metric
 that cannot be measured is returned as unavailable.
 
-### Step 8: Frontend (single page, three views) — not started
+### Step 8: Frontend (single page, three views) — built, needs a browser check
 
 Suggested stack: static HTML, JavaScript, Leaflet (map) and Chart.js, served by FastAPI (no build step).
 
@@ -375,7 +399,7 @@ Suggested stack: static HTML, JavaScript, Leaflet (map) and Chart.js, served by 
 - Handoff arrows to the coordinator and the coordinator's final plan, dependencies and rationale
 - A timeline with timestamps and any errors; reasoning label (`gemini`, `rules`, `rules_fallback`) shown honestly
 
-### Step 9: Integration, evaluation and demo — not started
+### Step 9: Integration, evaluation and demo — partly done (see 6b)
 
 - A script to start the whole stack (compose, consumer, worker, API) and a clean-reset script.
 - End-to-end test: produce events, assert metrics, traces, queue, orchestrations and API output agree.

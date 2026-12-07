@@ -18,7 +18,16 @@ consumer = KafkaConsumer(
     bootstrap_servers=BOOTSTRAP,
     auto_offset_reset="earliest",
     consumer_timeout_ms=5000,
-    value_deserializer=lambda b: json.loads(b.decode("utf-8")),
 )
-found = any(msg.value == marker for msg in consumer)
+
+
+def _decode(b):
+    """The topic also holds deliberately malformed messages (producer --bad-every); skip those."""
+    try:
+        return json.loads(b.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+found = any(_decode(msg.value) == marker for msg in consumer)
 print("Round trip OK" if found else "FAILED: marker not found")

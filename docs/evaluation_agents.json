@@ -1,0 +1,90 @@
+{
+ "summary": {
+  "events": 2,
+  "decision_agreement": "0/2",
+  "assessment_agreement": "3/4",
+  "decisions_rules": {
+   "escalate": 2
+  },
+  "decisions_llm": {
+   "proceed_with_conditions": 2
+  },
+  "avg_seconds_rules": 0.03,
+  "avg_seconds_llm": 66.66,
+  "llm_calls_per_event": 3.0,
+  "llm_reasoning_labels": {
+   "gemini": 6
+  },
+  "fallback_rate": "0/6",
+  "failed_events": {
+   "rules": [],
+   "llm": []
+  }
+ },
+ "rules": {
+  "REQ_00057": {
+   "seconds": 0.03,
+   "error": null,
+   "decision": "escalate",
+   "assessments": {
+    "road": "critical",
+    "water": "high"
+   },
+   "reasoning": {
+    "road": "rules",
+    "water": "rules",
+    "coordinator": "rules"
+   },
+   "llm_calls": 0
+  },
+  "REQ_00058": {
+   "seconds": 0.03,
+   "error": null,
+   "decision": "escalate",
+   "assessments": {
+    "road": "critical",
+    "traffic": "high"
+   },
+   "reasoning": {
+    "road": "rules",
+    "traffic": "rules",
+    "coordinator": "rules"
+   },
+   "llm_calls": 0
+  }
+ },
+ "llm": {
+  "REQ_00057": {
+   "seconds": 68.7,
+   "error": null,
+   "decision": "proceed_with_conditions",
+   "assessments": {
+    "water": "moderate",
+    "road": "critical"
+   },
+   "reasoning": {
+    "water": "gemini",
+    "road": "gemini",
+    "coordinator": "gemini"
+   },
+   "llm_calls": 3
+  },
+  "REQ_00058": {
+   "seconds": 64.62,
+   "error": null,
+   "decision": "proceed_with_conditions",
+   "assessments": {
+    "traffic": "high",
+    "road": "critical"
+   },
+   "reasoning": {
+    "traffic": "gemini",
+    "road": "gemini",
+    "coordinator": "gemini"
+   },
+   "llm_calls": 3
+  }
+ },
+ "model": "gemini-3.5-flash-lite",
+ "fake_llm": false
+}

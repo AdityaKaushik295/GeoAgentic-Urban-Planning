@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoAgentic Urban Planning</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>GeoAgentic Urban Planning <small>Bengaluru</small></h1>
+  <nav>
+    <button data-view="ops" class="active">Urban Operations</button>
+    <button data-view="stream">Stream Processing</button>
+    <button data-view="agents">Agent Collaboration</button>
+  </nav>
+  <span id="live" class="pill off">live: connecting</span>
+</header>
+<div class="banner">Roads and facilities are real (OpenStreetMap). Water tanks, requests and sensor events are <b>synthetic</b>: nothing here is a real municipal complaint or sensor feed.</div>
+
+<!-- ============ Urban Operations ============ -->
+<main id="view-ops">
+  <section class="cards" id="ops-cards"></section>
+  <div class="grid2">
+    <section class="panel"><h2>Map <small>requests by priority, tanks by stress</small></h2>
+      <div class="legend">
+        <label><input type="checkbox" id="lay-req" checked> requests</label>
+        <label><input type="checkbox" id="lay-tank" checked> tanks</label>
+        <label><input type="checkbox" id="lay-sen"> sensors</label>
+        <span class="sw" style="background:#c0392b"></span>High <span class="sw" style="background:#e1a100"></span>Medium <span class="sw" style="background:#4a8f5c"></span>Low
+      </div>
+      <div id="map"></div></section>
+    <section class="panel"><h2>Selected request</h2><div id="req-detail" class="muted">Click a request on the map or in a list.</div></section>
+  </div>
+  <div class="grid3">
+    <section class="panel"><h2>Live event feed</h2><div class="scroll"><table id="feed"><thead><tr><th>time</th><th>id</th><th>type</th><th>sev/val</th><th>priority</th></tr></thead><tbody></tbody></table></div></section>
+    <section class="panel"><h2>High-priority requests</h2><div class="scroll"><table id="highlist"><thead><tr><th>id</th><th>type</th><th>score</th><th>agents</th></tr></thead><tbody></tbody></table></div></section>
+    <section class="panel"><h2>Events by type</h2><canvas id="ch-type" height="200"></canvas><h2>Events over time</h2><canvas id="ch-time" height="160"></canvas></section>
+  </div>
+</main>
+
+<!-- ============ Stream Processing ============ -->
+<main id="view-stream" hidden>
+  <section class="panel"><h2>Pipeline</h2><div id="pipeline"></div></section>
+  <section class="cards" id="stream-cards"></section>
+  <div class="grid2">
+    <section class="panel"><h2>Consumer control</h2>
+      <p class="muted">Pause stops the consumer reading; the producer keeps publishing, so lag grows. Resume and the backlog drains.</p>
+      <button id="btn-pause" class="btn">Pause consumer</button> <button id="btn-resume" class="btn">Resume consumer</button>
+      <span id="pause-state" class="pill"></span>
+      <h2>Consumer lag <small>from broker offsets</small></h2><canvas id="ch-lag" height="170"></canvas><div id="lag-note" class="muted"></div></section>
+    <section class="panel"><h2>Recent events</h2><div class="scroll tall"><table id="events"><thead><tr><th>time</th><th>id</th><th>type</th><th>status</th><th>latency</th></tr></thead><tbody></tbody></table></div>
+      <h2>Stage timeline <small id="trace-id"></small></h2><div id="trace" class="muted">Click an event.</div></section>
+  </div>
+</main>
+
+<!-- ============ Agent Collaboration ============ -->
+<main id="view-agents" hidden>
+  <section class="cards" id="agent-cards"></section>
+  <div class="grid-agents">
+    <section class="panel"><h2>Orchestrations</h2>
+      <button id="btn-apause" class="btn">Pause agent worker</button> <button id="btn-aresume" class="btn">Resume</button>
+      <div class="scroll tall"><table id="orchs"><thead><tr><th>event</th><th>type</th><th>score</th><th>agents</th><th>status</th></tr></thead><tbody></tbody></table></div></section>
+    <section class="panel"><h2>Detail <small id="orch-id"></small></h2><div id="orch-detail" class="muted">Select an orchestration.</div></section>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
